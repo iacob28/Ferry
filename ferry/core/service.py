@@ -183,6 +183,12 @@ class SyncService:
             self.events.publish({"type": "progress", "session": session.id, "progress": progress.snapshot()})
 
         policy = settings.effective(session.rules or session.provider, session.device)
+        provider = self.providers.get(session.provider)
+        if policy.delete_after_sync and provider is not None and not provider.can_delete:
+            # Never delete from devices that cannot do it safely, whichever layer asked for it.
+            policy.delete_after_sync = False
+            self.log("info", f"{session.camera or session.name}: {provider.label} devices are never deleted from; "
+                             "files stay on the device")
         destination = resolve_destination(settings, policy.destination, policy.credentials, self.remember_destination)
         mirrors = [resolve_destination(settings, m, on_learn=self.remember_destination)
                    for m in policy.mirrors if m != policy.destination]

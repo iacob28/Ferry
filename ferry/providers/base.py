@@ -29,6 +29,11 @@ class Provider(ABC):
     icon: str = "ph-device-mobile"
     # Validates settings.providers[kind].options.
     options_model: type[BaseModel] = NoOptions
+    # Whether files can be deleted from these devices after a sync. When False, "delete after
+    # sync" is ignored for them whatever the rules say (iPhones: see providers/iphone).
+    can_delete: bool = True
+    # UI copy keys for what users should know about these devices (limitations, setup).
+    notes: tuple[str, ...] = ()
 
     def __init__(self, service: SyncService):
         self.service = service
@@ -44,7 +49,7 @@ class Provider(ABC):
 
     def describe(self) -> dict:
         return {"kind": self.kind, "label": self.label, "icon": self.icon,
-                "options": self.options_model().model_dump()}
+                "options": self.options_model().model_dump(), "can_delete": self.can_delete, "notes": list(self.notes)}
 
     async def discover(self) -> list[dict]:
         """Devices of this kind found on the network, for the "add device" form."""

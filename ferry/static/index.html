@@ -289,6 +289,22 @@
   .switch input:checked + span::after { transform: translateX(18px); }
   .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 3px; }
   .toggle.risky input:checked + span { background: var(--warn); }
+  /* Danger zone: the settings that remove files from devices. */
+  .panel.danger-zone { border-color: color-mix(in srgb, var(--err) 32%, transparent); }
+  .danger-zone .panel-head > i { color: var(--err); background: var(--err-soft); box-shadow: none; }
+  .toggle.danger input:checked + span { background: var(--err); }
+  .danger-warn { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; color: var(--err); background: var(--err-soft);
+                 border-radius: var(--r-tile); padding: 12px 14px; margin-top: 4px; }
+  .danger-warn i { margin-top: 1px; }
+  .hint.warn { background: var(--warn-soft); color: var(--warn); }
+  .hint.warn i { color: var(--warn); }
+  .hint .notes { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 5px; }
+  .hint b { color: var(--text); font-weight: 600; }
+  .rule .locked { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: flex-start; }
+  .rule .locked i { font-size: 15px; color: var(--faint); margin-top: 1px; }
+  .rule .lbl i { font-size: 14px; color: var(--err); vertical-align: -2px; margin-right: 4px; }
+  .rule .help { grid-column: 1 / -1; font-size: 12px; color: var(--faint); }
+  .tag.bad { background: var(--err-soft); color: var(--err); box-shadow: none; }
   .inline-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; padding-top: 18px; border-top: 1px solid var(--line); }
   .save-bar { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 22px; flex-wrap: wrap; }
 
@@ -646,13 +662,10 @@
           <div class="field full"><label for="g-folder_template" data-i18n="folderLayout">Folder layout</label>
             <input type="text" id="g-folder_template" name="folder_template" class="mono" placeholder="{year}/{date}"><div class="help" data-i18n="tplHelp"></div></div>
         </div>
-        <div class="toggles" style="margin-top: 14px">
-          <label class="toggle risky"><span class="txt"><div class="t" data-i18n="deleteAfter"></div><div class="d" data-i18n="deleteAfterD"></div></span>
-            <span class="switch"><input type="checkbox" id="g-delete_after_sync" name="delete_after_sync"><span></span></span></label>
-        </div>
-        <div class="field full" style="margin-top: 6px"><label data-i18n="alsoCopyTo">Also copy to</label><div id="g-mirrors"></div>
+        <div class="field full" style="margin-top: 16px"><label data-i18n="alsoCopyTo">Also copy to</label><div id="g-mirrors"></div>
           <div class="help" data-i18n="alsoCopyToD"></div></div>
         <div class="preview" id="g-preview"></div>
+        <div class="hint"><i class="ph ph-info"></i><span><span data-i18n="perDeviceRules"></span> <a href="#/settings" data-i18n="deleteLivesInDanger"></a></span></div>
         <div class="unsaved" hidden><i class="ph ph-warning-circle"></i><span data-i18n="unsavedD"></span>
           <button type="button" class="btn ghost sm" data-discard><span data-i18n="discard">Discard</span></button></div>
         <div class="save-bar"><button type="submit" class="btn primary"><i class="ph ph-check"></i><span data-i18n="save">Save</span></button></div>
@@ -724,6 +737,23 @@
         </div></div>
       </div>
     </div>
+    <form class="panel danger-zone" id="danger-form" autocomplete="off" data-guard><div class="core">
+      <div class="panel-head"><i class="ph ph-warning-octagon"></i><h2 data-i18n="dangerZone">Danger zone</h2></div>
+      <div class="panel-body">
+        <p class="small muted" style="margin: 0 0 14px" data-i18n="dangerZoneD"></p>
+        <div class="toggles">
+          <label class="toggle danger"><span class="txt"><div class="t" data-i18n="deleteAfterGlobal"></div><div class="d" data-i18n="deleteAfterGlobalD"></div></span>
+            <span class="switch"><input type="checkbox" id="g-delete_after_sync"><span></span></span></label>
+        </div>
+        <div class="danger-warn" id="delete-warn" hidden><i class="ph ph-warning"></i><span data-i18n="deleteWarn"></span></div>
+        <div class="section-label" data-i18n="perDevice">Per provider and per device</div>
+        <p class="small muted" style="margin: 0 0 10px" data-i18n="perDeviceD"></p>
+        <div class="devices" id="delete-overrides"></div>
+        <div class="unsaved" hidden><i class="ph ph-warning-circle"></i><span data-i18n="unsavedD"></span>
+          <button type="button" class="btn ghost sm" data-discard><span data-i18n="discard">Discard</span></button></div>
+        <div class="save-bar"><button type="submit" class="btn primary"><i class="ph ph-check"></i><span data-i18n="save">Save</span></button></div>
+      </div>
+    </div></form>
   </section>
 </main>
 </div>
@@ -776,6 +806,19 @@ const I18N = {
     folderInDest: "Folder in the destination", pathHelp: "Variables work here too, for example {provider} or {device}.",
     test: "Test", save: "Save", add: "Add", delete: "Delete", deleted: "Deleted",
     deleteAfter: "Delete from the device after verification", deleteAfterD: "Only once every file has the same size on the destination.",
+    dangerZone: "Danger zone", dangerZoneD: "Settings that remove files from your devices. Everything here is off unless you switch it on.",
+    deleteAfterGlobal: "Delete from devices after sync", deleteAfterGlobalD: "Off by default. Applies to every device that has no rule of its own.",
+    deleteWarn: "Files are removed from the camera, card or phone as soon as every destination holds them at the same size. Ferry cannot bring them back: the copies on your destinations are then the only ones.",
+    perDevice: "Per provider and per device", perDeviceD: "Each provider and each device can have its own rule, which wins over the switch above: open it below, or under Devices with its gear button, and turn on Override next to the delete rule.",
+    perDeviceRules: "Every rule here can be set differently for one provider or one device: open Devices and press the gear button next to it.",
+    deleteLivesInDanger: "Deleting from devices is in Settings, Danger zone.",
+    deleteFollows: "Follows the switch above ({v})", deleteOwn: "Own rule: {v}", deleteNever: "Never deletes",
+    deleteOn: "deletes", deleteOff: "keeps files", deleteGlobalOn: "on", deleteGlobalOff: "off",
+    deleteNoOverrides: "No device has a rule of its own.",
+    deleteNeverRule: "Never: {p} cannot delete photos safely over USB, so files always stay on the device. Delete them on the device itself once they are on the destination.",
+    deleteHow_iphone: "iPhone photos are never deleted over USB: the Photos library would keep entries for files that are gone.",
+    deleteHow_android: "Over USB debugging (ADB), Ferry deletes each file and then asks Android to rescan it, so the Gallery forgets it. Over File transfer (MTP), Android updates its Gallery itself.",
+    deleteHow_android_short: "Deletes, then asks Android to rescan so the Gallery forgets the files.",
     wifiIfaces: "Wi-Fi radios", wifiIfacesD: "One device per radio at a time. Never the host's own connection.",
     parallel: "Parallel syncs", parallelD: "All devices together.",
     security: "Security", currentPassword: "Current password", newPassword: "New password", changePassword: "Change password",
@@ -881,6 +924,34 @@ const I18N = {
     themeD: "System follows your device's light or dark setting. Saved in this browser.", themeIs: "Theme: {t}. Click to change.",
     sinceStart: "Since the first sync", acrossDest: "On every destination", nWaiting: "{n} waiting to be adopted",
     nDrives: "{n} drive(s) connected", nPrinters: "{n} printer(s)", nCameras: "{n} camera(s)",
+    provider_iphone: "iPhone & iPad", provider_android: "Android phones", nPhones: "{n} phone(s)",
+    phonesNone: "No phone plugged in. Connect it with a data cable and unlock it.",
+    knownPhones: "Known phones", aboutPhones: "Good to know",
+    via_afc: "USB (AFC)", via_adb: "USB debugging (ADB)", via_mtp: "File transfer (MTP)",
+    ph_checking: "Checking", ph_unpaired: "Not paired yet: adopt it, then tap Trust on the iPhone",
+    ph_trust: "Unlock the iPhone and tap Trust", ph_locked: "Unlock the iPhone", ph_denied: "Don't Trust was tapped: unplug it and plug it in again",
+    ph_unauthorized: "On the phone, allow USB debugging for this computer", ph_charging: "Charging only: on the phone, set USB to File transfer",
+    ph_unavailable: "Missing on the server", ph_ready: "Connected", ph_done: "Synced, safe to unplug", ph_error: "Error",
+    iphoneUnavailable: "No iPhone can be seen: {why}. The Docker image runs its own usbmuxd; outside Docker install usbmuxd, or mount the host's /var/run/usbmuxd.",
+    androidToolsMissing: "Missing on the server: {tools}. Phones that need it cannot sync.",
+    note_iphone_trust: "The first time, unlock the iPhone and tap Trust. After a restart, unlock it once before syncing.",
+    note_iphone_icloud: "With iCloud Photos and \"Optimize iPhone Storage\", the originals are in iCloud and only small previews are on the phone. Ferry can copy only what is on the phone: download the originals first, or keep a copy with \"Download and Keep Originals\".",
+    note_iphone_delete: "Ferry never deletes from an iPhone: over USB it cannot remove photos from the Photos library itself, only the files, which would leave broken entries. Delete them in the Photos app once they are on your destination.",
+    note_iphone_formats: "Photos come as HEIC and videos as HEVC (MOV), exactly as on the phone. A Live Photo is two files, a HEIC and a MOV with the same name. Edits stay on the phone (AAE files are not copied).",
+    note_android_modes: "Connect with a data cable and set USB to File transfer when the phone asks. In \"charging only\" mode Ferry can see the phone but not its files.",
+    note_android_adb: "Faster and more reliable: turn on USB debugging (Developer options) and allow this computer when the phone asks. Ferry then uses ADB, and resumes interrupted copies.",
+    note_android_delete: "Deleting is off unless you turn it on (Settings, Danger zone, or per device). Over ADB Ferry asks Android to rescan each deleted file, so the Gallery forgets it; over File transfer Android updates its Gallery itself. Files in the phone's trash are never copied.",
+    note_android_host: "If the server's desktop opens the phone in a file manager, it may hold on to File transfer; close that window, or use ADB.",
+    opt_iphone_auto: "Sync when plugged in", opt_iphone_auto_d: "Adopted iPhones start syncing as soon as they are connected and unlocked.",
+    opt_iphone_auto_adopt: "Adopt new iPhones automatically", opt_iphone_auto_adopt_d: "Otherwise a new iPhone waits until you adopt it here, and is only then asked to trust this server.",
+    opt_iphone_folders: "Folders", opt_iphone_folders_d: "Folders of the phone's media to copy from. The camera roll is DCIM.",
+    opt_iphone_extensions: "File types", opt_iphone_extensions_d: "Extensions to copy. Add aae to keep the edit files too.",
+    opt_iphone_start_usbmuxd: "Start usbmuxd", opt_iphone_start_usbmuxd_d: "Runs Ferry's own usbmuxd (the service that talks to iPhones) unless the host already shares one.",
+    opt_android_auto: "Sync when plugged in", opt_android_auto_d: "Adopted phones start syncing as soon as they are connected in File transfer or USB debugging mode.",
+    opt_android_auto_adopt: "Adopt new phones automatically", opt_android_auto_adopt_d: "Otherwise a new phone, a visitor's included, waits until you adopt it here.",
+    opt_android_folders: "Folders", opt_android_folders_d: "Folders of the shared storage to copy from: DCIM is the camera; add Pictures for screenshots, or Movies.",
+    opt_android_extensions: "File types", opt_android_extensions_d: "Extensions to copy.",
+    opt_android_use_adb: "Use USB debugging when allowed", opt_android_use_adb_d: "ADB is faster, resumes copies and lets Ferry refresh the Gallery after deleting. Off: always File transfer.",
     folderPickerHelp: "These are folders on the Ferry server. In Docker, host folders appear only if they are mounted as volumes (the shortcuts above). A folder on your PC cannot be picked here: share it over SMB or SFTP and add it as that kind of destination.",
   },
 };
@@ -1074,6 +1145,46 @@ const PROVIDER_UI = {
         <div class="devices">${offline.map((d) => genericDevice(d, d.config.model || "")).join("")}</div>` : ""}`;
   },
 };
+// Phones (iPhone, Android): one block for both kinds, fed by s["<kind>_phones"].
+const phonesOf = (s, kind) => s?.[`${kind}_phones`];
+const allPhones = (s) => (s?.providers || []).flatMap((p) => (phonesOf(s, p.kind) || []).map((v) => ({ ...v, provider: p.kind })));
+function phoneState(v) {
+  if (v.syncing) return t("syncingNow");
+  if (v.state === "ready" && v.last === "done") return t("ph_done");
+  if (v.state === "ready" && v.last === "error") return `${t("vol_error")}: ${v.last_error}`;
+  if (v.state === "error" || v.state === "unavailable") return `${t(`ph_${v.state}`)}: ${v.error}`;
+  return t(`ph_${v.state}`);
+}
+const notesHtml = (p, style = "") => p.notes?.length ? `<div class="hint"${style ? ` style="${style}"` : ""}><i class="ph ph-info"></i><div><b>${esc(t("aboutPhones"))}</b>
+  <ul class="notes">${p.notes.map((k) => `<li>${esc(t(k))}</li>`).join("")}</ul></div></div>` : "";
+function phonesHtml(kind, s) {
+  const p = providerInfo(kind);
+  const list = phonesOf(s, kind) || [];
+  const connected = new Set(list.map((v) => v.device).filter(Boolean));
+  const missing = kind === "android" ? Object.entries(s.android_tools || {}).filter(([, ok]) => !ok).map(([k]) => (k === "mtp" ? "jmtpfs" : k)) : [];
+  const banner = kind === "iphone" && s.iphone_unavailable ? `<div class="hint warn" style="margin: 0 0 12px"><i class="ph ph-warning-circle"></i><span>${esc(t("iphoneUnavailable", { why: s.iphone_unavailable }))}</span></div>`
+    : missing.length ? `<div class="hint warn" style="margin: 0 0 12px"><i class="ph ph-warning-circle"></i><span>${esc(t("androidToolsMissing", { tools: missing.join(", ") }))}</span></div>` : "";
+  const rows = list.map((v) => {
+    const dev = settings?.devices?.find((d) => d.id === v.device);
+    const actions = v.syncing ? syncingTag()
+      : !v.adopt ? `${v.state === "ready" ? syncBtn(v.id, "usb") : ""}${dev ? deviceBtn(dev) : ""}`
+      : `<button type="button" class="btn sm" data-adopt="${esc(v.id)}" data-provider="${esc(kind)}">${esc(t("adopt"))}</button>
+         <button type="button" class="btn primary sm" data-sync="${esc(v.id)}" data-mode="usb"><i class="ph ph-arrows-clockwise"></i>${esc(t("adoptSync"))}</button>`;
+    const how = v.transport ? `, ${t(`via_${v.transport}`)}` : "";
+    const note = v.state === "ready" && v.error ? `<div class="sub">${esc(v.error)}</div>` : "";
+    return `<div class="device"><div class="ico"><i class="ph ${esc(p.icon)}"></i></div>
+      <div class="meta"><div class="name">${esc(dev?.name || v.name || v.model)}${v.adopt ? ` <span class="tag warn">${esc(t("newDrive"))}</span>` : ""}</div>
+      <div class="sub">${esc(phoneState(v))}${esc(how)}</div>${note}</div>${actions}</div>`;
+  }).join("");
+  const offline = devicesOf(kind).filter((d) => !connected.has(d.id));
+  return `${banner}<div class="devices">${rows || `<div class="empty"><i class="ph ${esc(p.icon)}"></i>${esc(t("phonesNone"))}</div>`}</div>
+    ${offline.length ? `<div class="group-label" style="margin-top: 18px"><i class="ph ph-clock-counter-clockwise"></i><span>${esc(t("knownPhones"))}</span></div>
+      <div class="devices">${offline.map((d) => genericDevice(d, d.config.model || "")).join("")}</div>` : ""}
+    ${notesHtml(p)}`;
+}
+PROVIDER_UI.iphone = (s) => phonesHtml("iphone", s);
+PROVIDER_UI.android = (s) => phonesHtml("android", s);
+
 function printerStatus(st) {
   if (!st) return t("printerUnknown");
   if (st.syncing) return t("syncingNow");
@@ -1127,9 +1238,10 @@ function renderStatus(s) {
   renderProviders(s);
   renderOverview();
   $("#cancel-all").hidden = !s.sessions.length;
-  const waiting = (s.usb_volumes || []).filter((v) => v.adopt).length;
+  const waiting = (s.usb_volumes || []).filter((v) => v.adopt).length + allPhones(s).filter((v) => v.adopt).length;
   $("#nav-live").hidden = !s.sessions.length; $("#nav-live").textContent = s.sessions.length;
   $("#nav-adopt").hidden = !waiting; $("#nav-adopt").textContent = waiting;
+  if (settings) renderDangerZone();
 }
 
 /* ---------- overview ---------- */
@@ -1138,13 +1250,13 @@ function connectedOf(kind, s) {
   if (kind === "gopro") return s.usb_cameras.length + s.sessions.filter((x) => x.provider === "gopro" && x.mode === "wifi").length;
   if (kind === "usbstorage") return (s.usb_volumes || []).length;
   if (kind === "bambu") return devicesOf("bambu").filter((d) => s.printers?.[d.id]?.connected).length;
-  return 0;
+  return (phonesOf(s, kind) || []).length;
 }
 function providerSummary(p, s) {
   const known = devicesOf(p.kind).length, connected = connectedOf(p.kind, s);
   if (s.sessions.some((x) => x.provider === p.kind)) return t("syncingNow");
   if (p.kind === "bambu" && known === 1) return printerStatus(s.printers?.[devicesOf("bambu")[0].id]);
-  const parts = [t(p.kind === "bambu" ? "nPrinters" : p.kind === "gopro" ? "nCameras" : "nDevices", { n: known })];
+  const parts = [t(p.kind === "bambu" ? "nPrinters" : p.kind === "gopro" ? "nCameras" : p.phones ? "nPhones" : "nDevices", { n: known })];
   parts.push(connected ? t(p.kind === "usbstorage" ? "nDrives" : "nConnected", { n: connected }) : t("nothingConnected"));
   return parts.join(", ");
 }
@@ -1169,6 +1281,9 @@ function renderOverview() {
   $("#ov-devices").innerHTML = waiting.map((v) => `<div class="device"><div class="ico"><i class="ph ${esc(v.icon)}"></i></div>
       <div class="meta"><div class="name">${esc(v.model)} <span class="tag warn">${esc(t("newDrive"))}</span></div><div class="sub">${esc(v.label || t("vol_ready"))}</div></div>
       <button type="button" class="btn sm" data-adopt="${esc(v.id)}">${esc(t("adopt"))}</button></div>`).join("") +
+    allPhones(s).filter((v) => v.adopt).map((v) => `<div class="device"><div class="ico"><i class="ph ${esc(providerInfo(v.provider).icon)}"></i></div>
+      <div class="meta"><div class="name">${esc(v.name || v.model)} <span class="tag warn">${esc(t("newDrive"))}</span></div><div class="sub">${esc(phoneState(v))}</div></div>
+      <button type="button" class="btn sm" data-adopt="${esc(v.id)}" data-provider="${esc(v.provider)}">${esc(t("adopt"))}</button></div>`).join("") +
     s.providers.map((p) => `<a class="device clickable" href="#/devices" style="color: inherit; text-decoration: none">
       <div class="ico"><i class="ph ${esc(p.icon)}"></i></div>
       <div class="meta"><div class="name">${esc(providerInfo(p.kind).label)}</div><div class="sub">${esc(providerSummary(p, s))}</div></div>
@@ -1300,7 +1415,8 @@ const destById = (id) => settings.destinations.find((d) => d.id === id);
 const credById = (id) => settings.credentials.find((c) => c.id === id);
 const destLabel = (id) => { const d = destById(id); return d ? d.name || d.id : t("notSet"); };
 // A typical file name per provider, for the "files go to" previews.
-const EXAMPLE_FILE = { gopro: "GX010474.MP4", usbstorage: "DJI_20260926160000_0001_D.MP4", bambu: "video_2026-09-26_16-00-00.mp4" };
+const EXAMPLE_FILE = { gopro: "GX010474.MP4", usbstorage: "DJI_20260926160000_0001_D.MP4", bambu: "video_2026-09-26_16-00-00.mp4",
+                       iphone: "IMG_0474.HEIC", android: "PXL_20260926_160000123.jpg" };
 function previewHtml(policy, fields, file = "GX010474.MP4") {
   const bad = /\{\w+\}/.exec(renderKey(policy.path, policy.folder_template, fields, ""));
   if (bad) return { cls: "preview bad", html: `<span>${esc(t("tplHelp"))}</span>` };
@@ -1328,20 +1444,62 @@ function renderSettings() {
     $("#g-destination").innerHTML = `<option value="">${esc(t("notSet"))}</option>` +
       settings.destinations.map((d) => `<option value="${esc(d.id)}">${esc(d.name || d.id)}</option>`).join("");
     for (const k of ["destination", "path", "folder_template"]) $(`#g-${k}`).value = settings.defaults[k] ?? "";
-    $("#g-delete_after_sync").checked = !!settings.defaults.delete_after_sync;
     $("#g-mirrors").innerHTML = mirrorsHtml("data-g-mirror", settings.defaults.mirrors);
   }
   if (editable($("#sys-form"))) {
     $("#g-radios").value = settings.wifi_interfaces.join(", ");
     $("#g-par").value = settings.max_parallel_syncs;
   }
+  if (editable($("#danger-form"))) $("#g-delete_after_sync").checked = !!settings.defaults.delete_after_sync;
+  renderDangerZone();
   updateGlobalPreview();
 }
+
+/* ---------- danger zone: deleting from devices ---------- */
+// Who deletes: the global switch (as currently set in the form), and every provider or device with a rule of its own.
+function renderDangerZone() {
+  if (!settings) return;
+  const on = $("#g-delete_after_sync").checked;
+  $("#delete-warn").hidden = !on;
+  const global = t(on ? "deleteGlobalOn" : "deleteGlobalOff");
+  const word = (v) => t(v ? "deleteOn" : "deleteOff");
+  const tag = (text, cls = "") => `<span class="tag${cls}">${esc(text)}</span>`;
+  const providers = (status?.providers || []).map((p) => {
+    const own = settings.providers?.[p.kind]?.sync?.delete_after_sync;
+    const label = providerInfo(p.kind).label;
+    const what = p.can_delete === false ? tag(t("deleteNever"))
+      : own !== null && own !== undefined ? tag(t("deleteOwn", { v: word(own) }), own ? " bad" : "")
+      : tag(t("deleteFollows", { v: global }), on ? " bad" : "");
+    const how = I18N[lang][`deleteHow_${p.kind}`];
+    return `<div class="device clickable" data-edit-provider="${esc(p.kind)}"><div class="ico"><i class="ph ${esc(p.icon)}"></i></div>
+      <div class="meta"><div class="name">${esc(label)} ${what}</div>${how ? `<div class="sub" style="white-space: normal">${esc(how)}</div>` : ""}</div>
+      <i class="ph ph-caret-right" style="color: var(--faint)"></i></div>`;
+  });
+  const canDelete = (kind) => status?.providers?.find((p) => p.kind === kind)?.can_delete !== false;
+  const devices = (settings.devices || []).filter((d) => d.sync?.delete_after_sync !== null && d.sync?.delete_after_sync !== undefined).map((d) => {
+    const v = d.sync.delete_after_sync;
+    const what = !canDelete(d.provider) ? tag(t("deleteNever")) : tag(t("deleteOwn", { v: word(v) }), v ? " bad" : "");
+    return `<div class="device clickable" data-edit-device="${esc(d.id)}"><div class="ico"><i class="ph ${esc(d.config.icon || providerInfo(d.provider).icon)}"></i></div>
+      <div class="meta"><div class="name">${esc(d.name || d.id)} ${what}</div><div class="sub">${esc(providerInfo(d.provider).label)}</div></div>
+      <i class="ph ph-caret-right" style="color: var(--faint)"></i></div>`;
+  });
+  $("#delete-overrides").innerHTML = providers.join("") + (devices.length ? devices.join("")
+    : `<div class="empty"><i class="ph ph-devices"></i>${esc(t("deleteNoOverrides"))}</div>`);
+}
+$("#danger-form").addEventListener("change", renderDangerZone);
+$("#danger-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await saveForm($("#danger-form"), (s) => { s.defaults.delete_after_sync = $("#g-delete_after_sync").checked; });
+    toast(t("saved"));
+  } catch (err) { toast(err.message, true); }
+});
 // Background refreshes must not overwrite what the user is typing or has changed.
 const editable = (form) => !form.contains(document.activeElement) && !form.dataset.dirty;
 function readGlobal() {
   return { destination: $("#g-destination").value, path: $("#g-path").value, folder_template: $("#g-folder_template").value,
-           delete_after_sync: $("#g-delete_after_sync").checked,
+           // Set in the danger zone (Settings), not on this page.
+           delete_after_sync: !!settings.defaults.delete_after_sync,
            mirrors: [...document.querySelectorAll("[data-g-mirror]:checked")].map((x) => x.value) };
 }
 function updateGlobalPreview() { setPreview($("#g-preview"), previewHtml(readGlobal(), sampleFields("GoPro", "HERO9", "HERO9 Black"))); }
@@ -1485,8 +1643,15 @@ function ruleValueText(key, v) {
   if (key === "mirrors") return v?.length ? v.map(destLabel).join(", ") : t("none");
   return v === "" ? t("empty") : v;
 }
-function rulesHtml(overrides, inherited, origin, providerLabel) {
+function rulesHtml(overrides, inherited, origin, providerLabel, provider) {
   return `<div class="rules">${RULES.map((r) => {
+    const danger = r.key === "delete_after_sync";
+    const label = `${danger ? `<i class="ph ph-warning"></i>` : ""}${esc(t(r.label))}`;
+    if (danger && provider?.can_delete === false) {
+      return `<div class="rule" data-rule-row="${r.key}"><span class="lbl">${label}</span><span></span>
+        <div class="locked"><i class="ph ph-lock-simple"></i><span>${esc(t("deleteNeverRule", { p: providerLabel }))}</span></div></div>`;
+    }
+    const how = danger && provider ? I18N[lang][`deleteHow_${provider.kind}_short`] : "";
     const on = overrides[r.key] !== null && overrides[r.key] !== undefined;
     const value = on ? overrides[r.key] : inherited[r.key];
     const layer = origin[r.key] === "provider" ? t("layer_provider", { p: providerLabel }) : t("layer_global");
@@ -1494,15 +1659,15 @@ function rulesHtml(overrides, inherited, origin, providerLabel) {
       : r.kind === "bool" ? `<label class="override"><span class="switch sm"><input type="checkbox" data-rule="${r.key}" ${value ? "checked" : ""}><span></span></span>${esc(t("yes"))}</label>`
       : r.kind === "multi" ? mirrorsHtml(`data-rule-item="${r.key}"`, value)
       : `<input type="text" class="mono" data-rule="${r.key}" value="${esc(value ?? "")}">`;
-    return `<div class="rule${on ? "" : " inherited"}" data-rule-row="${r.key}"><span class="lbl">${esc(t(r.label))}</span>
+    return `<div class="rule${on ? "" : " inherited"}" data-rule-row="${r.key}"><span class="lbl">${label}</span>
       <label class="override">${esc(t("override"))}<span class="switch sm"><input type="checkbox" data-rule-on="${r.key}" ${on ? "checked" : ""}><span></span></span></label>
       <div class="inherit">${esc(t("inheritedFrom", { layer, value: "" }))}<b>${esc(ruleValueText(r.key, inherited[r.key]))}</b></div>
-      <div class="ctl">${ctl}</div></div>`;
+      <div class="ctl">${ctl}</div>${danger ? `<div class="help">${esc(t("deleteAfterD"))}${how ? ` ${esc(how)}` : ""}</div>` : ""}</div>`;
   }).join("")}</div><div class="preview" data-rules-preview></div>`;
 }
 function bindRules(root, inherited, fields, file) {
   const update = () => {
-    root.querySelectorAll("[data-rule-row]").forEach((row) => row.classList.toggle("inherited", !row.querySelector("[data-rule-on]").checked));
+    root.querySelectorAll("[data-rule-row]").forEach((row) => { const sw = row.querySelector("[data-rule-on]"); if (sw) row.classList.toggle("inherited", !sw.checked); });
     setPreview(root.querySelector("[data-rules-preview]"), previewHtml({ ...inherited, ...definedOnly(readRules(root)) }, fields, file));
   };
   root.addEventListener("input", update); root.addEventListener("change", update);
@@ -1511,7 +1676,8 @@ function bindRules(root, inherited, fields, file) {
 function readRules(root) {
   const out = {};
   for (const r of RULES) {
-    if (!root.querySelector(`[data-rule-on="${r.key}"]`).checked) { out[r.key] = null; continue; }
+    // A locked rule (deleting on a provider that cannot) has no switch, and stays inherited.
+    if (!root.querySelector(`[data-rule-on="${r.key}"]`)?.checked) { out[r.key] = null; continue; }
     if (r.kind === "multi") { out[r.key] = [...root.querySelectorAll(`[data-rule-item="${r.key}"]:checked`)].map((x) => x.value); continue; }
     const el = root.querySelector(`[data-rule="${r.key}"]`);
     out[r.key] = r.kind === "bool" ? el.checked : r.key === "credentials" ? (el.value || null) : el.value;
@@ -1550,10 +1716,10 @@ function openProviderEditor(kind) {
   const sync = conf.sync || {};
   openEditor({
     icon: p.icon, title: t("providerSettings", { p: p.label }),
-    body: `<div class="toggles">${toggleRow("prov-enabled", t("autoSync"), t("autoSyncD", { p: p.label }), conf.enabled !== false)}${optRows}</div>
+    body: `${notesHtml(p, "margin: 0 0 14px")}<div class="toggles">${toggleRow("prov-enabled", t("autoSync"), t("autoSyncD", { p: p.label }), conf.enabled !== false)}${optRows}</div>
       <div class="section-label">${esc(t("rulesFor"))}</div><p class="small muted" style="margin: 0 0 8px">${esc(t("rulesForProviderD", { p: p.label }))}</p>
-      <div id="prov-rules">${rulesHtml(sync, inherited, origin, p.label)}</div>${actions()}`,
-    onOpen: (root) => { const r = $("#prov-rules", root); setRuleSelects(r, sync, inherited); bindRules(r, inherited, sampleFields(p.label, "", p.label), EXAMPLE_FILE[kind]); },
+      <div id="prov-rules">${rulesHtml(sync, inherited, origin, p.label, p)}</div>${actions()}`,
+    onOpen: (root) => { const r = $("#prov-rules", root); setRuleSelects(r, sync, inherited); bindRules(r, inherited, sampleFields(p.folder_label || p.label, "", p.label), EXAMPLE_FILE[kind]); },
     onSave: async () => {
       const options = {};
       for (const [k, def] of Object.entries(p.options)) {
@@ -1585,13 +1751,13 @@ function openDeviceEditor(id) {
     body: `<div class="fields"><div class="field full"><label for="dev-name">${esc(t("name"))}</label><input type="text" id="dev-name" value="${esc(d.name)}"></div>${configHtml}</div>
       <div class="toggles" style="margin-top: 10px">${toggleRow("dev-enabled", t("deviceEnabled"), t("deviceEnabledD"), d.enabled)}</div>
       <div class="section-label">${esc(t("rulesFor"))}</div><p class="small muted" style="margin: 0 0 8px">${esc(t("rulesForDeviceD", { p: p.label }))}</p>
-      <div id="dev-rules">${rulesHtml(d.sync, inherited, origin, p.label)}</div>
+      <div id="dev-rules">${rulesHtml(d.sync, inherited, origin, p.label, p)}</div>
       ${details ? `<div class="section-label">${esc(t("details"))}</div><div style="display: grid; gap: 4px">${details}</div>` : ""}
       ${actions(`<button type="submit" class="btn ghost danger" data-action="delete" formnovalidate><i class="ph ph-trash"></i>${esc(t("forget"))}</button>`)}`,
     onOpen: (root) => {
       const r = $("#dev-rules", root); setRuleSelects(r, d.sync, inherited);
       // {provider} is the maker for USB drives ("DJI"), as on the server.
-      const maker = d.provider === "usbstorage" ? ({ dji: "DJI", insta360: "Insta360", gopro: "GoPro" }[d.config.profile] || "Camera") : p.label;
+      const maker = d.provider === "usbstorage" ? ({ dji: "DJI", insta360: "Insta360", gopro: "GoPro" }[d.config.profile] || "Camera") : p.folder_label || p.label;
       const fields = () => sampleFields(maker, $("#dev-name").value, model);
       const file = EXAMPLE_FILE[d.provider];
       bindRules(r, inherited, fields(), file);
@@ -2115,7 +2281,8 @@ document.addEventListener("click", async (e) => {
     if (d.sync) { toast((await post("/api/sync", { mode: d.mode, camera: d.sync })).message); }
     else if (d.cancel) { await post("/api/sync/cancel", { session: d.cancel }); }
     else if (d.adopt) {
-      settings = await post("/api/devices", { provider: "usbstorage", config: { volume: d.adopt } });
+      const kind = d.provider || "usbstorage";
+      settings = await post("/api/devices", { provider: kind, config: kind === "usbstorage" ? { volume: d.adopt } : { phone: d.adopt } });
       renderSettings(); renderStatus(status); openDeviceEditor(d.adopt);
     }
     else if (d.pair) {

@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Automatic offload for the devices that fill up with media.</strong><br>
-  GoPro, DJI, Insta360 and Bambu Lab, to your NAS or cloud, verified.
+  GoPro, DJI, Insta360, Bambu Lab, iPhone and Android, to your NAS or cloud, verified.
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@ manage it from a web UI on your phone or laptop.
 - **Verified before anything is deleted.** A file only counts as saved once every destination
   holds it at the exact same size. Only then, and only if you turn it on, is it removed from
   the device.
-- **One place for every device.** GoPro, DJI, Insta360, Bambu Lab printers and plain SD cards
+- **One place for every device.** GoPro, DJI, Insta360, Bambu Lab printers, phones and plain SD cards
   share the same destinations, rules and library.
 - **Your storage, your layout.** SMB, SFTP, FTP, local disks, S3/R2 and Google Drive, with
   folder layouts you choose per device, such as `GoPro/HERO9 Black/2026/2026-10-20/`.
@@ -49,6 +49,8 @@ manage it from a web UI on your phone or laptop.
 | **DJI** (Neo and others), **Insta360**, any camera with a `DCIM` folder | USB mass storage, read-only |
 | **Bambu Lab** printers (P1S, P1P, X1, A1) | Timelapses over the LAN (FTPS), a couple of minutes after each print |
 | **SD cards** from any of the above | A USB card reader; each card is recognised as the device it came from |
+| **iPhone & iPad** | USB, read only: the camera roll over AFC (usbmuxd), after you tap Trust once |
+| **Android phones** | USB: ADB when USB debugging is allowed, otherwise File transfer (MTP) |
 
 | Destinations | Notes |
 | --- | --- |
@@ -173,6 +175,47 @@ The host's built-in SD slot is off by default, since a Raspberry Pi may boot fro
 it, add the `b 179:* rmw` device rule in `docker-compose.yml` and switch on *Built-in SD
 slot* in the USB provider settings.
 
+### Phones (iPhone, Android)
+
+Plug the phone into the server with a data cable. A new phone waits under **Devices** until
+you adopt it, so a phone plugged in only to charge is never touched. Choose **Adopt and
+sync**, or **Adopt** to set its rules first; after that it syncs whenever it is plugged in.
+Each provider lists what to know about its phones under **Devices**.
+
+**iPhone and iPad**
+
+- The first time, unlock the phone and tap **Trust** (Ferry asks only once you adopt it).
+  After a restart, unlock it once before syncing.
+- Ferry copies the camera roll (`DCIM`) as it is on the phone: HEIC photos, HEVC videos, and
+  both halves of a Live Photo.
+- With iCloud Photos and *Optimize iPhone Storage*, the originals live in iCloud and the
+  phone only keeps previews. Ferry can copy only what is on the phone.
+- **Ferry never deletes from an iPhone.** Over USB it could remove the files but not their
+  entries in the Photos library, which would leave broken photos. *Delete after sync* is
+  therefore ignored for iPhones, whatever the rules say, and locked in the UI. Delete them in
+  the Photos app once they are on your destination.
+- The image runs its own `usbmuxd`. If the host already runs one, stop it, or mount the host's
+  `/var/run/usbmuxd` and switch off *Start usbmuxd* in the iPhone settings.
+
+**Android**
+
+- **USB debugging (recommended):** enable Developer options and USB debugging, then allow
+  the server when the phone asks. Ferry then uses ADB: faster, and interrupted copies resume.
+- **File transfer (MTP):** without USB debugging, set USB to *File transfer* when the phone
+  asks. In *charging only* mode Ferry can see the phone, and says so, but not its files.
+- Ferry copies `DCIM` by default; add `Pictures` (screenshots) or `Movies` in the Android
+  settings. Files in the phone's trash are skipped.
+- **Deleting** (off unless you turn it on): over ADB, Ferry deletes each verified file and then
+  asks Android's media scanner to rescan it, so the Gallery forgets it. The run log says
+  whether that worked. Over MTP the delete goes through Android's own media provider, which
+  updates the Gallery itself.
+- If a desktop on the host opens the phone in a file manager, it may hold on to MTP. Close
+  that window, or use ADB.
+
+Phones need raw USB access and FUSE in the container: the `c 189:* rmw` and `c 10:229 rmw`
+device rules in `docker-compose.yml`. ADB keys and iPhone pairing records are kept in the
+data folder, so a container update does not ask the phone again.
+
 ### Bambu Lab printers
 
 1. Under **Devices**, choose **Add printer**.
@@ -190,8 +233,9 @@ on timelapse recording in Bambu Studio for the prints you want.
 Destinations and credentials are set up once and shared. Sync rules come in layers, and each
 layer only overrides what it sets:
 
-1. **Global rules:** destination, folder, folder layout, extra copies and delete after sync.
-2. **Provider settings** (GoPro, USB drones & cameras, Bambu Lab): overrides for every device
+1. **Global rules:** destination, folder, folder layout and extra copies (delete after sync is in
+   Settings > Danger zone).
+2. **Provider settings** (GoPro, USB drones & cameras, Bambu Lab, iPhone, Android): overrides for every device
    of that kind, plus the provider's own options, such as automatic sync, standby and the
    wireless pause.
 3. **Device settings:** overrides for one device, such as its own folder or a different login.
@@ -218,9 +262,14 @@ so several servers can share one destination.
 
 ### Deleting from the device
 
-Delete after sync is off by default. When enabled, a file is deleted only after every
-destination holds it at the exact same size. This also covers files synced before you turned
-the option on: before deleting them, Ferry checks that each is still on the destination.
+Delete after sync is off by default and lives in **Settings > Danger zone**, which also lists
+every provider and device with a rule of its own. Any provider or device can override it from
+its settings (the gear button under **Devices**), for example to delete from one drone only.
+
+When enabled, a file is deleted only after every destination holds it at the exact same size.
+This also covers files synced before you turned the option on: before deleting them, Ferry
+checks that each is still on the destination. iPhones are never deleted from (see
+[Phones](#phones-iphone-android)); Android phones are, with a media rescan.
 
 ### When something goes wrong
 
@@ -314,5 +363,5 @@ Bundled assets: [Geist](https://vercel.com/font) (SIL Open Font License) and
 [Phosphor Icons](https://phosphoricons.com) (MIT), see `ferry/static/vendor`. The library
 images in the screenshots are generated demo artwork.
 
-GoPro, DJI, Insta360 and Bambu Lab are trademarks of their owners. Ferry is not affiliated
+GoPro, DJI, Insta360, Bambu Lab, iPhone, iPad and Android are trademarks of their owners. Ferry is not affiliated
 with any of them.

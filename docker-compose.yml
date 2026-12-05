@@ -14,6 +14,9 @@ services:
     # USB disks only (sd*, block major 8); the Pi's own SD card (mmcblk) stays out of reach.
     device_cgroup_rules:
       - "b 8:* rmw"
+      # Phones: raw USB access (usbmuxd for iPhones, adb for Android) and FUSE (jmtpfs for File transfer).
+      - "c 189:* rmw"
+      - "c 10:229 rmw"
       # Built-in SD slot (mmcblk): add only if the host does not boot from it, and switch on
       # "Built-in SD slot" in the USB provider settings.
       # - "b 179:* rmw"
@@ -31,5 +34,7 @@ services:
       - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
       # Device nodes for USB drives plugged in after start.
       - /dev:/dev
+      # iPhones: Ferry runs its own usbmuxd. If the host already runs one (stop it, or share it instead):
+      # - /var/run/usbmuxd:/var/run/usbmuxd
       # A host folder for "Local folder" destinations; it then shows up in the folder picker.
       # - /srv/media:/media

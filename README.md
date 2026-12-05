@@ -99,7 +99,7 @@ device in. Settings and state live in `./data`.
 
 The image, `ghcr.io/iacob28/ferry`, is built for arm64 and amd64. To update, run
 `docker compose pull && docker compose up -d`. To pin a release, set `FERRY_TAG` (for example
-`FERRY_TAG=0.3.5`). To build from source instead:
+`FERRY_TAG=0.4.0`). To build from source instead:
 
 ```bash
 git clone https://github.com/iacob28/Ferry.git && cd Ferry

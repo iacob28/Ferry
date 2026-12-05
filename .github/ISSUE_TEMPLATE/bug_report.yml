@@ -14,7 +14,7 @@ body:
     attributes:
       label: Ferry version
       description: Shown under Settings, or the image tag you run.
-      placeholder: 0.3.5
+      placeholder: 0.4.0
     validations:
       required: true
   - type: input

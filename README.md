@@ -60,7 +60,7 @@ manage it from a web UI on your phone or laptop.
 | **Google Drive** | Its own folder, resumable uploads, MD5-checked |
 
 Any destination can also be an **extra copy**, for example the NAS plus an R2 bucket off
-site.
+site. On a Synology NAS, each device can also get its own **Synology Photos album**.
 
 ## A look around
 
@@ -246,6 +246,31 @@ the option on: before deleting them, Ferry checks that each is still on the dest
   fills in the port and TLS mode.
 - **Uploads** go to `<name>.partial` and are renamed when complete, so a half-written file
   is never taken for a finished one.
+
+### Synology Photos albums
+
+A destination on a Synology NAS (SMB, SFTP, FTP or a local folder) can also give every device
+its own album in Synology Photos. Switch on **Synology Photos albums** in the destination and fill in:
+
+- **DSM address**, such as `https://nas.local:5001`. Turn on *Accept a self-signed certificate*
+  only on a network you trust.
+- **Photos account**, which owns the albums. Use your own DSM account so the albums show up in
+  your Synology Photos. The account needs the Synology Photos permission and cannot have
+  2-step verification. If you leave it empty, Ferry uses the destination's account.
+- **Library**: *Shared Space* (the `photo` share) or *Personal Space* (`home/Photos`).
+- **Album name**: `{device}` by default (the device's name, or its model). `{model}` and
+  `{provider}` also work.
+
+How it works:
+
+- Synology Photos indexes new files a few minutes after they are written. After each sync,
+  Ferry checks again several times over about 20 minutes and adds the files that have been
+  indexed by then.
+- Files that are still missing get added on the next sync.
+- Files from earlier syncs are added too, the first time the option is on.
+- Files Photos never indexes, such as GoPro `.THM` and `.LRV` sidecars, are dropped from the
+  list after a day.
+- *Test* checks the login and that Photos sees the destination's folder.
 
 ### Cloud destinations
 

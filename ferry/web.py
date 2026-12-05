@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Stre
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
-from . import __version__, folders
+from . import __version__, folders, photos
 from .auth import COOKIE, SESSION_TTL, AuthStore
 from .core.engine import thumb_name
 from .core.service import SyncService
@@ -250,15 +250,23 @@ def create_app(service: SyncService, auth: AuthStore) -> FastAPI:
 
     async def _test_destination(dest_id: str | None, credentials: str | None = None) -> dict:
         target = None
+        settings = service.settings
         try:
-            target = resolve_destination(service.settings, dest_id, credentials, service.remember_destination)
+            target = resolve_destination(settings, dest_id, credentials, service.remember_destination)
             await target.test()
         except Exception as exc:
             raise HTTPException(400, f"{type(exc).__name__}: {exc}")
         finally:
             if target is not None:
                 await asyncio.to_thread(target.close)
-        return {"ok": True, "target": target.describe()}
+        result = {"ok": True, "target": target.describe()}
+        cfg = settings.destination(dest_id)
+        if cfg.photos_url:
+            try:
+                result["photos"] = await photos.check(cfg, settings.credential(cfg.photos_credentials or cfg.credentials))
+            except photos.PhotosError as exc:
+                raise HTTPException(400, f"{target.describe()} works, but Synology Photos: {exc}")
+        return result
 
     @app.post("/api/target/test")
     async def test_target():

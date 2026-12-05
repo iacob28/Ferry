@@ -94,8 +94,11 @@ def _with_suffix(rel: str, created: int) -> str:
 class SyncEngine:
     def __init__(self, store: Store, policy: SyncPolicy, destination: Destination, staging: Path,
                  log: Callable[[str, str], None], on_progress: Callable[[Progress], None],
-                 thumbs: Path | None = None, mirrors: list[Destination] | None = None):
+                 thumbs: Path | None = None, mirrors: list[Destination] | None = None,
+                 on_finished: Callable[[DeviceInfo], None] | None = None):
         self.store = store
+        # Called after a run that did not fail (Synology Photos albums pick up the files from there).
+        self.on_finished = on_finished
         # Every file must reach all of them before it counts as synced (and may be deleted).
         self.mirrors = list(mirrors or [])
         self.thumbs = thumbs
@@ -109,10 +112,13 @@ class SyncEngine:
     async def run(self, source: MediaSource, device: DeviceInfo,
                   keep_alive: Callable[[], Awaitable[None]] | None = None) -> RunResult:
         try:
-            return await self._run(source, device, keep_alive)
+            result = await self._run(source, device, keep_alive)
         finally:
             for destination in (self.destination, *self.mirrors):
                 await asyncio.to_thread(destination.close)  # SFTP/FTP keep a connection open per run
+        if self.on_finished is not None:
+            self.on_finished(device)
+        return result
 
     async def _run(self, source: MediaSource, device: DeviceInfo,
                    keep_alive: Callable[[], Awaitable[None]] | None) -> RunResult:

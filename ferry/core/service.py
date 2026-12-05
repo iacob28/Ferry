@@ -8,14 +8,17 @@ import time
 from collections import deque
 from pathlib import Path
 
+from .. import photos
 from ..destinations import resolve_destination
 from ..providers import PROVIDERS, Provider
-from .engine import Progress, SyncEngine
+from .engine import DeviceInfo, Progress, SyncEngine
 from .session import Flow, Session
 from .settings import Settings, SettingsStore
 from .store import Store
 
 log = logging.getLogger("ferry")
+# Synology Photos indexes new files within minutes; album passes after a sync wait this long (seconds).
+ALBUM_RETRIES = (5, 60, 300, 900)
 
 
 class EventBus:
@@ -59,6 +62,9 @@ class SyncService:
         self.bluetooth_lock = asyncio.Lock()
         self.providers: dict[str, Provider] = {cls.kind: cls(self) for cls in (PROVIDERS if providers is None else providers)}
         self._tasks: list[asyncio.Task] = []
+        # (destination, device) -> the album pass running for it.
+        self.album_tasks: dict[tuple[str, str], asyncio.Task] = {}
+        self._album_lock = asyncio.Lock()
 
     @property
     def settings(self) -> Settings:
@@ -77,7 +83,7 @@ class SyncService:
         self.log("info", "service started")
 
     async def stop(self) -> None:
-        tasks = [*self._tasks, *[s.task for s in self.sessions.values() if s.task]]
+        tasks = [*self._tasks, *[s.task for s in self.sessions.values() if s.task], *self.album_tasks.values()]
         for task in tasks:
             task.cancel()
         await asyncio.gather(*tasks, return_exceptions=True)
@@ -188,7 +194,52 @@ class SyncService:
                    for m in policy.mirrors if m != policy.destination]
         return SyncEngine(self.store, policy, destination, self.staging,
                           lambda level, msg: self.log(level, f"{session.camera or session.name}: {msg}"), on_progress,
-                          self.thumbs, mirrors)
+                          self.thumbs, mirrors, lambda device: self.schedule_album(policy.destination, device))
+
+    # --- Synology Photos albums -------------------------------------------
+
+    def schedule_album(self, dest_id: str, device: DeviceInfo) -> None:
+        """Fills the device's album on the destination's Synology Photos, if it has one, in the background."""
+        cfg = self.settings.destination(dest_id)
+        if cfg is None or not cfg.photos_url:
+            return
+        key = (dest_id, device.id)
+        running = self.album_tasks.get(key)
+        if running is not None and not running.done():
+            running.cancel()  # starts over: the new files must wait for indexing too
+        task = asyncio.create_task(self._album_passes(dest_id, device))
+        self.album_tasks[key] = task
+        task.add_done_callback(lambda t: self.album_tasks.pop(key, None) if self.album_tasks.get(key) is t else None)
+
+    async def _album_passes(self, dest_id: str, device: DeviceInfo, delays: tuple[int, ...] = ALBUM_RETRIES) -> None:
+        for delay in delays:
+            await asyncio.sleep(delay)
+            try:
+                waiting = await self.album_pass(dest_id, device)
+            except photos.PhotosError as exc:
+                self.log("warning", f"Synology Photos album for {device.name or device.model}: {exc}")
+                return
+            if not waiting:
+                return
+
+    async def album_pass(self, dest_id: str, device: DeviceInfo, transport=None) -> int:
+        """One pass; returns how many files Photos has not indexed yet."""
+        settings = self.settings
+        cfg = settings.destination(dest_id)
+        if cfg is None or not cfg.photos_url:
+            return 0
+        credential = settings.credential(cfg.photos_credentials or cfg.credentials)
+        album = photos.album_name(cfg, device.provider_label, device.name or device.model, device.model)
+        async with self._album_lock:
+            async with photos.connect(cfg, credential, transport) as client:
+                result = await photos.fill_album(client, self.store, cfg, device.id, album,
+                                                 dest_id == settings.defaults.destination)
+        if result.added:
+            self.log("info", f"Synology Photos: {result.added} file(s) added to the album {album!r}")
+        if result.skipped:
+            self.log("info", f"Synology Photos: {len(result.skipped)} file(s) were never indexed, "
+                             f"not adding them to {album!r} (e.g. {result.skipped[0]})")
+        return result.waiting
 
     def remember_destination(self, dest_id: str, updates: dict) -> None:
         """Stores what a destination pinned on first contact (SSH host key, TLS certificate)."""

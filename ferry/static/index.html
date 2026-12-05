@@ -853,6 +853,13 @@ const I18N = {
     bucket: "Bucket", region: "Region", prefix: "Folder (prefix) in the bucket", accessKey: "Access key", keyId: "Access key ID", secretKey: "Secret access key",
     accessKeyHelp: "For R2: R2, Manage API tokens, Object Read & Write for the bucket.",
     googleAccount: "Google account", googleAccountHelp: "Add a Google account under Credentials first (needs your own OAuth client).",
+    photosAlbums: "Synology Photos albums", photosAlbumsD: "Each device gets an album in Synology Photos with every file Ferry copied from it.",
+    photosUrl: "DSM address", photosAccount: "Photos account", photosSameAccount: "Same as the destination",
+    photosAccountHelp: "Albums belong to this account: use your own so they show up in your Synology Photos. It needs the Synology Photos permission.",
+    photosSpace: "Library", photosShared: "Shared Space", photosPersonal: "Personal Space",
+    photosRoot: "Destination folder in Photos", photosRootHelp: "Where this destination's folder shows up in Synology Photos. Empty: worked out from the share and path.",
+    photosAlbum: "Album name", photosAlbumHelp: "Placeholders: {device} {model} {provider}",
+    photosInsecure: "Accept a self-signed certificate", photosInsecureD: "Only on a network you trust.",
     driveFolder: "Folder in My Drive", driveFolderHelp: "Ferry creates it; it can only see the folders and files it made itself.",
     credPick: "Choose…", credPassword: "Username and password", credAccessKey: "Access key", credGoogle: "Google account",
     oauthClientId: "OAuth client ID", oauthClientSecret: "OAuth client secret",
@@ -1704,6 +1711,23 @@ function openDestEditor(id) {
         <div class="field" data-new-cred="s3" hidden><label for="d-keyid">${esc(t("keyId"))}</label><input type="text" id="d-keyid" class="mono"></div>
         <div class="field" data-new-cred="s3" hidden><label for="d-secret">${esc(t("secretKey"))}</label><input type="password" id="d-secret" class="mono" autocomplete="new-password"></div>
       </div>
+      <div data-photos style="margin-top: 16px">
+        <div class="toggles">${toggleRow("d-photos-on", t("photosAlbums"), t("photosAlbumsD"), !!d.photos_url)}</div>
+        <div class="fields" data-photos-fields style="margin-top: 12px">
+          <div class="field full"><label for="d-photos-url">${esc(t("photosUrl"))}</label><input type="text" id="d-photos-url" class="mono" value="${esc(d.photos_url || "")}" placeholder="https://nas.local:5001"></div>
+          <div class="field full"><label for="d-photos-cred">${esc(t("photosAccount"))}</label><select id="d-photos-cred"><option value="">${esc(t("photosSameAccount"))}</option>${
+            settings.credentials.filter((c) => c.kind === "password").map((c) => `<option value="${esc(c.id)}" ${c.id === d.photos_credentials ? "selected" : ""}>${esc(credLabel(c))}</option>`).join("")}</select>
+            <div class="help">${esc(t("photosAccountHelp"))}</div></div>
+          <div class="field full"><label>${esc(t("photosSpace"))}</label><div class="seg choices" style="margin-bottom: 0">
+            ${["shared", "personal"].map((m) => `<input type="radio" name="photos-space" value="${m}" id="ps-${m}" ${(d.photos_space || "shared") === m ? "checked" : ""}><label for="ps-${m}">${esc(t(m === "shared" ? "photosShared" : "photosPersonal"))}</label>`).join("")}
+          </div></div>
+          <div class="field"><label for="d-photos-root">${esc(t("photosRoot"))}</label><input type="text" id="d-photos-root" class="mono" value="${esc(d.photos_root || "")}" placeholder="${esc(t("optional"))}">
+            <div class="help">${esc(t("photosRootHelp"))}</div></div>
+          <div class="field"><label for="d-photos-album">${esc(t("photosAlbum"))}</label><input type="text" id="d-photos-album" class="mono" value="${esc(d.photos_album || "{device}")}">
+            <div class="help">${esc(t("photosAlbumHelp"))}</div></div>
+          <div class="toggles full" style="grid-column: 1 / -1">${toggleRow("d-photos-insecure", t("photosInsecure"), t("photosInsecureD"), !!d.photos_insecure)}</div>
+        </div>
+      </div>
       <div class="fields" data-dest-for="gdrive" style="margin-top: 16px">
         <div class="field full"><label for="d-cred-gdrive">${esc(t("googleAccount"))}</label>${credSelect("d-cred-gdrive", "oauth_google", cred("gdrive"), false)}
           <div class="help">${esc(t("googleAccountHelp"))}</div></div>
@@ -1716,6 +1740,9 @@ function openDestEditor(id) {
       const sync = () => {
         const type = $("input[name=dest-type]:checked", root).value;
         root.querySelectorAll("[data-dest-for]").forEach((el) => (el.hidden = el.dataset.destFor !== type));
+        // Synology Photos only sees files that land on the NAS itself.
+        $("[data-photos]", root).hidden = type === "s3" || type === "gdrive";
+        $("[data-photos-fields]", root).hidden = !$("#d-photos-on", root).checked;
         root.querySelectorAll("[data-new-cred]").forEach((el) => (el.hidden = $(`#d-cred-${el.dataset.newCred}`).value !== "__new"));
       };
       root.addEventListener("change", sync); sync();
@@ -1757,6 +1784,11 @@ function openDestEditor(id) {
         port, ftp_tls: $("input[name=ftp-tls]:checked")?.value || "explicit",
         // A changed server or protocol starts a new pin; "Clear" forgets the old one on purpose.
         fingerprint: pinField?.dataset.cleared ? "__clear__" : "" };
+      const photosOn = $("#d-photos-on").checked && type !== "s3" && type !== "gdrive";
+      Object.assign(next, { photos_url: photosOn ? $("#d-photos-url").value.trim() : "",
+        photos_credentials: $("#d-photos-cred").value || null, photos_space: $("input[name=photos-space]:checked")?.value || "shared",
+        photos_root: $("#d-photos-root").value.trim(), photos_album: $("#d-photos-album").value.trim() || "{device}",
+        photos_insecure: $("#d-photos-insecure").checked });
       await saveSettings((s) => {
         if (newCred) s.credentials.push(newCred);
         s.destinations = existing ? s.destinations.map((x) => (x.id === destId ? next : x)) : [...s.destinations, next];
@@ -1764,7 +1796,7 @@ function openDestEditor(id) {
       });
       if (action === "test") {
         const r = await post(`/api/destinations/${encodeURIComponent(destId)}/test`);
-        toast(t("testOk", { target: r.target }));
+        toast(t("testOk", { target: r.target }) + (r.photos ? `. ${r.photos}` : ""));
         settings = await api("/api/settings"); renderSettings();  // picks up a key pinned by the test
         openDestEditor(destId);
         return false;

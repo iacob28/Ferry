@@ -38,6 +38,14 @@ CREATE TABLE IF NOT EXISTS failures (
     error TEXT,
     PRIMARY KEY (camera, path, created, size)
 );
+CREATE TABLE IF NOT EXISTS album_items (
+    dest_id TEXT NOT NULL,
+    album TEXT NOT NULL,
+    dest TEXT NOT NULL,
+    -- NULL: Synology Photos never indexed the file (not a photo or video), so it is not waited for.
+    item_id INTEGER,
+    PRIMARY KEY (dest_id, album, dest)
+);
 """
 # `camera` holds the device id. Non-GoPro providers prefix theirs ("usb:...", "bambu:...") so ids never clash.
 SCHEMA_VERSION = 2
@@ -104,6 +112,29 @@ class Store:
                 "INSERT OR REPLACE INTO files (camera, path, created, size, dest, synced_at, provider, dest_id, cred_id)"
                 " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (camera, path, created, size, dest, int(time.time()), provider, dest_id, cred_id),
+            )
+            self._db.commit()
+
+    def album_pending(self, camera: str, dest_id: str, album: str, include_unassigned: bool) -> list[tuple[str, int]]:
+        """(dest, synced_at) of the device's files on dest_id that are not in the album yet.
+
+        include_unassigned: dest_id is the default destination, which holds the files synced before
+        destinations existed (dest_id NULL).
+        """
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT dest, MAX(synced_at) FROM files WHERE camera = ? AND (dest_id = ? OR (dest_id IS NULL AND ?))"
+                " AND dest NOT IN (SELECT dest FROM album_items WHERE dest_id = ? AND album = ?)"
+                " GROUP BY dest ORDER BY dest",
+                (camera, dest_id, include_unassigned, dest_id, album),
+            ).fetchall()
+        return [(r[0], r[1]) for r in rows]
+
+    def mark_in_album(self, dest_id: str, album: str, items: dict[str, int | None]) -> None:
+        with self._lock:
+            self._db.executemany(
+                "INSERT OR REPLACE INTO album_items (dest_id, album, dest, item_id) VALUES (?, ?, ?, ?)",
+                [(dest_id, album, dest, item_id) for dest, item_id in items.items()],
             )
             self._db.commit()
 

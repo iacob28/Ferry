@@ -20,6 +20,8 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 VERSION = 2
 # Placeholders available in a destination path and in the folder layout.
 TEMPLATE_FIELDS = ("year", "month", "day", "date", "camera", "provider", "device", "model")
+# Placeholders available in a Synology Photos album name (one album per device).
+ALBUM_FIELDS = ("device", "model", "camera", "provider")
 # Keys holding secrets, wherever they appear (credentials, device config); masked by the API.
 SECRET_KEYS = frozenset({"password", "secret", "refresh_token", "access_code", "client_secret", "private_key"})
 POLICY_FIELDS = ("destination", "credentials", "path", "folder_template", "delete_after_sync", "mirrors")
@@ -62,6 +64,19 @@ def check_template(template: str) -> str:
                          + " ".join(f"{{{f}}}" for f in TEMPLATE_FIELDS)) from None
     except (IndexError, ValueError) as exc:
         raise ValueError(f"invalid template {template!r}: {exc}") from None
+    return template
+
+
+def check_album_template(template: str) -> str:
+    try:
+        name = template.format_map({k: _SAMPLE[k] for k in ALBUM_FIELDS}).strip()
+    except KeyError as exc:
+        raise ValueError(f"unknown placeholder {{{exc.args[0]}}} in the album name; available: "
+                         + " ".join(f"{{{f}}}" for f in ALBUM_FIELDS)) from None
+    except (IndexError, ValueError) as exc:
+        raise ValueError(f"invalid album name {template!r}: {exc}") from None
+    if not name:
+        raise ValueError("the album name may not be empty")
     return template
 
 
@@ -124,6 +139,19 @@ class DestinationConfig(BaseModel):
     # sftp host key / FTPS certificate pinned on first connection ("SHA256:..." / hex digest)
     fingerprint: str = ""
     credentials: str | None = None
+    # Synology Photos: every device gets an album of its files. Off while photos_url is empty.
+    photos_url: str = ""  # DSM address, e.g. https://nas.local:5001
+    # A DSM account allowed to use Synology Photos; albums belong to it. None: the destination's own.
+    photos_credentials: str | None = None
+    # "shared": the photo share (Shared Space); "personal": the account's home/Photos folder.
+    photos_space: Literal["shared", "personal"] = "shared"
+    # Where the destination's root is inside that space ("/Ferry"); empty: worked out from the path.
+    photos_root: str = ""
+    photos_album: str = "{device}"
+    # Accept DSM's self-signed certificate.
+    photos_insecure: bool = False
+
+    _check_album = field_validator("photos_album")(check_album_template)
 
 
 def _check_optional_template(value: str | None) -> str | None:
@@ -228,8 +256,9 @@ class Settings(BaseModel):
             if cred and cred not in creds:
                 raise ValueError(f"{where}: unknown credentials {cred!r}")
         for d in self.destinations:
-            if d.credentials and d.credentials not in creds:
-                raise ValueError(f"destination {d.id}: unknown credentials {d.credentials!r}")
+            for cred in (d.credentials, d.photos_credentials):
+                if cred and cred not in creds:
+                    raise ValueError(f"destination {d.id}: unknown credentials {cred!r}")
         return self
 
     # --- lookups ---------------------------------------------------------

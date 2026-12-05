@@ -2,15 +2,22 @@ FROM python:3.12-slim-bookworm
 
 # wpasupplicant/udhcpc/iproute2/iw join camera access points; smbclient and nfs-common
 # list shares during network discovery. BLE goes through the host's bluetoothd over
-# D-Bus, so BlueZ itself is not needed in the image.
+# D-Bus, so BlueZ itself is not needed in the image. Phones: usbmuxd talks to iPhones,
+# adb and jmtpfs (with fuse) to Android phones.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends wpasupplicant udhcpc iproute2 iw smbclient nfs-common \
+       usbmuxd adb jmtpfs fuse \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY pyproject.toml README.md LICENSE ./
 COPY ferry ./ferry
-RUN pip install --no-cache-dir ".[media]"
+# A compiler only while installing: pymobiledevice3 needs sslpsk-pmd3, which has no arm64 wheel.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev libssl-dev \
+    && pip install --no-cache-dir ".[media,iphone]" \
+    && apt-get purge -y --auto-remove gcc libc6-dev libssl-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 LABEL org.opencontainers.image.title="Ferry" \
       org.opencontainers.image.description="Offload cameras, drones and 3D printers to network storage" \

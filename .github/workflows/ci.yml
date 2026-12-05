@@ -19,7 +19,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: ${{ matrix.python }}
-      - run: uv venv && uv pip install -e ".[dev,media]"
+      - run: uv venv && uv pip install -e ".[dev,media,iphone]"
       - run: .venv/bin/pytest -q
 
   docker:

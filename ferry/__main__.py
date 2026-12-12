@@ -15,8 +15,9 @@ from .web import create_app
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    # smbprotocol and httpx log every SMB message / HTTP request (keep-alive every 3 s) at INFO.
-    for name in ("smbprotocol", "httpx"):
+    # smbprotocol and httpx log every SMB message / HTTP request (keep-alive every 3 s) at INFO;
+    # pymobiledevice3 logs a new host key on every pairing attempt while an iPhone waits for Trust.
+    for name in ("smbprotocol", "httpx", "pymobiledevice3"):
         logging.getLogger(name).setLevel(logging.WARNING)
     root = data_dir()
     service = SyncService(SettingsStore(root / "settings.json"), Store(root / "state.db"), root)

@@ -159,6 +159,7 @@ class FakeLockdown:
         self.trusted = False
         self.prompt = None  # "pending" | "locked" | "denied" while asking for trust
         self.pair_calls = []
+        self.device_name = None  # what iOS reports as DeviceName; None: a renamed phone once trusted
 
     async def list_udids(self):
         return self.udids
@@ -174,7 +175,8 @@ class FakeLockdown:
         yield self
 
     def info(self, client):
-        return lockdown.PhoneInfo("U1", "iPhone 15 Pro", "Iacob's iPhone" if self.trusted else "", "18.1", self.trusted)
+        name = self.device_name if self.device_name is not None else "Iacob's iPhone" if self.trusted else ""
+        return lockdown.PhoneInfo("U1", "iPhone 15 Pro", name, "18.1", self.trusted)
 
 
 @pytest.fixture
@@ -207,6 +209,18 @@ async def test_iphone_is_asked_for_trust_only_once_adopted(tmp_path, fake_lockdo
     calls = len(fake_lockdown.pair_calls)
     await iphone.scan({phone.id: phone}, service.settings)
     assert len(fake_lockdown.pair_calls) == calls  # ready phones are not probed again
+
+
+async def test_iphone_with_the_default_name_is_named_after_its_model(tmp_path, fake_lockdown):
+    # iOS calls every phone "iPhone" until renamed (and before Trust): the NAS folder would read iPhone/iPhone.
+    service = make_service(tmp_path, [IphoneProvider])
+    iphone = service.provider("iphone")
+    fake_lockdown.trusted, fake_lockdown.device_name = True, "iPhone"
+    [phone] = await iphone.scan({}, service.settings)
+    assert phone.name == ""
+    iphone.phones[phone.id] = phone  # as the watcher keeps it
+    device = await iphone.new_device("", {"phone": phone.id})
+    assert device.name == "iPhone 15 Pro"
 
 
 async def test_iphone_denied_stays_until_unplugged(tmp_path, fake_lockdown):

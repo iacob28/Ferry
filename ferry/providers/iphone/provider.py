@@ -26,6 +26,7 @@ RETRY_SECONDS = 5
 # Phones in these states are not asked again until they are unplugged.
 STICKY = {READY, "denied"}
 
+GENERIC_NAMES = {"iphone", "ipad", "ipod"}
 
 class IphoneOptions(PhoneOptions):
     extensions: list[str] = Field(default_factory=lambda: list(IPHONE_EXTENSIONS))
@@ -109,7 +110,10 @@ class IphoneProvider(PhoneProvider):
         except Exception as exc:
             phone.state, phone.error = "error", f"cannot talk to the iPhone: {exc}"
         else:
-            phone.model, phone.name = found.model, found.name or phone.name
+            phone.model = found.model
+            # "iPhone" is iOS's default name (and what it reports before trust): the model says more.
+            if found.name and found.name.lower() not in GENERIC_NAMES:
+                phone.name = found.name
             # Not paired and not adopted: shown with Adopt, and only then asked for trust.
             phone.state, phone.error = (READY, "") if found.paired else ("unpaired", "")
 

@@ -1,6 +1,6 @@
 [project]
 name = "ferry-offload"
-version = "0.4.0"
+version = "0.4.1"
 description = "Automatically offload cameras, drones and 3D printers to network storage"
 readme = "README.md"
 license = "MIT"

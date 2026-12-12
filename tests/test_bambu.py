@@ -198,6 +198,7 @@ async def test_add_printer_and_sync_after_a_print(bambu):
     assert (run["status"], run["mode"], run["provider"], run["camera"]) == ("ok", "lan", "bambu", "Workshop")
     assert (service.thumbs).exists()
     assert provider.snapshot()["printers"]["bambu:01P00A1"]["last_error"] == ""
+    assert any("Workshop: connected to 127.0.0.1" in event["message"] for event in service.events.history)
 
 
 async def test_mqtt_monitor_callbacks_reach_the_loop():

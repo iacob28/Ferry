@@ -170,6 +170,7 @@ class BambuProvider(Provider):
             except FtpsError as exc:
                 self._last_result[device_id] = {"last_error": str(exc), "last_check": time.time()}
                 raise
+            service.log("info", f"{device.name or cfg.get('model') or 'Bambu Lab'}: connected to {cfg['host']}:{cfg.get('port') or PORT}")
             try:
                 if not cfg.get("cert_sha256") and files.fingerprint:
                     def pin(settings: Settings) -> None:
